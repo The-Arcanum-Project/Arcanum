@@ -4,20 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Arcanum.Core.CoreSystems.IO;
-using Arcanum.Core.CoreSystems.Nexus;
-using Arcanum.Core.CoreSystems.Selection;
-using Arcanum.Core.GameObjects.InGame.Pops;
-using Arcanum.Core.GlobalStates;
-using Arcanum.Core.Utils;
-using Arcanum.UI.Commands;
-using Arcanum.UI.Components.StyleClasses;
-using Arcanum.UI.Components.UserControls.ValueAllocators;
-using Arcanum.UI.Components.Windows.DebugWindows.DebugPanel.VMs;
-using Arcanum.UI.Components.Windows.MinorWindows;
-using Arcanum.UI.Components.Windows.MinorWindows.ContextExplorer;
-using Arcanum.UI.Components.Windows.PopUp;
-using Arcanum.UI.Saving.Window;
-using Arcanum.UI.Util.WindowManagement;
 using Common.Logger;
 using Location = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Location;
 
@@ -312,6 +298,45 @@ public partial class DebugPanelGrid
       {
          foreach (var pop in loc.Pops)
             Nx.Set(pop, PopDefinition.Field.Size, 0.001);
+      }
+   }
+
+   private void ClearAllCountryAssignments_OnClick(object sender, RoutedEventArgs e)
+   {
+      foreach (var loc in Selection.GetSelectedLocations)
+      {
+         foreach (var country in Globals.Countries.Values)
+         {
+            if (country.OwnControlCores.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnControlCores, loc);
+            if (country.OwnColony.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnColony, loc);
+            if (country.OwnConquered.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnConquered, loc);
+            if (country.OwnCores.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnCores, loc);
+            if (country.OwnIntegrated.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnIntegrated, loc);
+            if (country.OwnControlConquered.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnControlConquered, loc);
+            if (country.OwnControlColony.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnControlColony, loc);
+            if (country.OwnControlIntegrated.Contains(loc))
+               Nx.RemoveFromCollection(country, Country.Field.OwnControlIntegrated, loc);
+         }
+      }
+   }
+
+   private void DeleteAllPops_OnClick(object sender, RoutedEventArgs e)
+   {
+      foreach (var loc in Selection.GetSelectedLocations)
+      {
+         var popsToDelete = loc.Pops.ToList();
+         for (var index = popsToDelete.Count - 1; index >= 0; index--)
+         {
+            var pop = popsToDelete[index];
+            Nx.RemoveFromCollection(loc, Location.Field.Pops, pop);
+         }
       }
    }
 }
