@@ -1,8 +1,12 @@
-﻿using System.Text.Json.Serialization;
+﻿#region
+
+using System.Text.Json.Serialization;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Arcanum.Core.CoreSystems.Parsing.DocumentsLoading;
 using Arcanum.Core.CoreSystems.SavingSystem.Util;
+
+#endregion
 
 // ReSharper disable NonReadonlyMemberInGetHashCode
 
@@ -17,6 +21,7 @@ public class ProjectFileDescriptor : IComparable<ProjectFileDescriptor>
    public bool IsSubMod { get; set; }
    public List<DataSpace> RequiredMods { get; set; } = [];
    public DateTime LastModified { get; set; }
+   public string? SelectedBookmark { get; set; }
 
    /// <summary>
    /// Only meant for serialization purposes.
@@ -99,12 +104,65 @@ public class ProjectFileDescriptor : IComparable<ProjectFileDescriptor>
 
    public static bool operator >(ProjectFileDescriptor left, ProjectFileDescriptor right) => left.LastModified > right.LastModified;
 
-   public bool IsValid()
+   private static readonly (string[] PathParts, bool IsDirectory)[] RequiredGameEntries =
+   [
+      (["in_game", "map_data", "default.map"], false), (["in_game", "map_data", "provinces.png"], false),
+      (["in_game", "map_data", "definitions.txt"], false), (["in_game", "map_data", "named_locations"], true),
+      (["main_menu", "common", "named_colors"], true), (["main_menu", "setup"], true),
+   ];
+
+   public bool IsValid() => Validate(out _);
+
+   /// <summary>
+   ///    Validates that the mod, vanilla, and required mod paths exist and contain all required EU5 files
+   ///    and at least one loadable bookmark setup folder.
+   /// </summary>
+   public bool Validate(out List<string> errors)
    {
-      return !string.IsNullOrEmpty(ModName) &&
-             ModPath.IsValid &&
-             VanillaPath.IsValid &&
-             RequiredMods.All(x => x.IsValid);
+      errors = [];
+
+      if (string.IsNullOrWhiteSpace(ModName))
+         errors.Add("Mod name is empty.");
+
+      if (!ModPath.IsValid)
+         errors.Add($"Mod folder does not exist: '{ModPath.FullPath}'.");
+
+      if (!VanillaPath.IsValid)
+         errors.Add($"Vanilla game folder does not exist: '{VanillaPath.FullPath}'.");
+
+      foreach (var req in RequiredMods)
+         if (!req.IsValid)
+            errors.Add($"Base mod folder does not exist: '{req.FullPath}'.");
+
+      if (errors.Count > 0)
+         return false;
+
+      List<DataSpace> spaces = [VanillaPath, .. RequiredMods, ModPath];
+
+      foreach (var (parts, isDirectory) in RequiredGameEntries)
+      {
+         var found = spaces.Any(space =>
+         {
+            var full = Path.Combine([space.FullPath, .. parts]);
+            return isDirectory ? Directory.Exists(full) : File.Exists(full);
+         });
+
+         if (!found)
+            errors.Add($"Missing required game {(isDirectory ? "folder" : "file")}: '{string.Join('/', parts)}'.");
+      }
+
+      var discoveredBookmarks = BookmarkManager.DiscoverBookmarks(VanillaPath, RequiredMods, ModPath);
+      var targetBookmark = BookmarkManager.ResolveBookmark(discoveredBookmarks, SelectedBookmark);
+      var hasSetupFiles = spaces.Any(space =>
+      {
+         var setupDir = Path.Combine([space.FullPath, .. targetBookmark.LocalPath]);
+         return Directory.Exists(setupDir) && Directory.GetFiles(setupDir, "*.txt").Length > 0;
+      });
+
+      if (!hasSetupFiles)
+         errors.Add($"No setup .txt files found for bookmark '{targetBookmark.DisplayName}' at '{string.Join('/', targetBookmark.LocalPath)}'.");
+
+      return errors.Count == 0;
    }
 
    public ImageSource ModThumbnailOrDefault()

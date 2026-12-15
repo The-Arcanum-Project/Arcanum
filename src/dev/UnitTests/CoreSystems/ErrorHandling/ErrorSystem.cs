@@ -1,4 +1,8 @@
-﻿using Arcanum.Core.CoreSystems.ErrorSystem.Diagnostics;
+﻿#region
+
+using Arcanum.Core.CoreSystems.ErrorSystem.Diagnostics;
+
+#endregion
 
 namespace UnitTests.CoreSystems.ErrorHandling;
 
@@ -18,9 +22,9 @@ public class ErrorSystemTestsDiagnostics
 
       var diagnostic = new DiagnosticException(descriptor, "File.cs", 42);
 
-      Assert.That(diagnostic.Message, Is.EqualTo("Error in File.cs at 42"));
-      Assert.That(diagnostic.Description, Is.EqualTo("Detailed error in File.cs at 42"));
-      Assert.That(diagnostic.Code, Is.EqualTo("LOD-0001")); // Assuming GetPrefix returns "GEN"
+      Assert.That(diagnostic.Message, Is.EqualTo("Test message with File.cs and 42"));
+      Assert.That(diagnostic.Description, Is.EqualTo("Test description with File.cs and 42"));
+      Assert.That(diagnostic.Code, Is.EqualTo("REN-0001 Test Name"));
    }
 
    [Test]
@@ -34,7 +38,7 @@ public class ErrorSystemTestsDiagnostics
                                                 "Test description with {0} and {1}",
                                                 DiagnosticReportSeverity.PopupError);
 
-      Assert.That(descriptor.ToString(), Is.EqualTo("PAR-0042")); // Assuming GetPrefix returns "NET"
+      Assert.That(descriptor.ToString(), Is.EqualTo("REN-0042 Test Name"));
    }
 
    [Test]

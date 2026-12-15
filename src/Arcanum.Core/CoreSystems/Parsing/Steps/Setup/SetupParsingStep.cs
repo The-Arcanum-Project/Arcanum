@@ -1,7 +1,11 @@
-﻿using System.Text;
+﻿#region
+
+using System.Text;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.Utils.Sorting;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.Parsing.Steps.Setup;
 
@@ -31,7 +35,7 @@ public class SetupParsingStep(IEnumerable<IDependencyNode<string>> dependencies)
 
    public override bool UnloadSingleFileContent(Eu5FileObj fileObj, FileDescriptor descriptor, object? lockObject)
    {
-      // Todo: unload all.
+      SetupParsingManager.UnloadAllSetupState();
       return true;
    }
 }

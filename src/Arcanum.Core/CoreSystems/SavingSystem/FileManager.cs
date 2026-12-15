@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿#region
+
+using System.Diagnostics;
 using Arcanum.Core.CoreSystems.Common;
 using Arcanum.Core.CoreSystems.Parsing.DocumentsLoading;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
@@ -7,6 +9,9 @@ using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.CoreSystems.SavingSystem.Util.InformationStructs;
 using Arcanum.Core.GameObjects.BaseTypes;
 using Arcanum.Core.Utils.vdfParser;
+
+#endregion
+
 #if !DEBUG
 using Common.UI;
 #endif
@@ -47,7 +52,7 @@ public static class FileManager
 
    public static DataSpace VanillaDataSpace => DependentDataSpaces[0];
 
-   public static void InitHeadlessMode(string modPath, List<string> dependencies)
+   public static void InitHeadlessMode(string modPath, List<string> dependencies, string? selectedBookmark = null)
    {
       ModDataSpace = new("ModEUV",
                          modPath.Split(Path.DirectorySeparatorChar),
@@ -61,6 +66,7 @@ public static class FileManager
       ];
 
       CoreData.ModMetadata = ExistingModsLoader.ParseModMetadata(modPath)!;
+      BookmarkManager.InitializeForCurrentProject(selectedBookmark);
    }
 
    public static string SanitizePath(string path, char separationChar = '.')
@@ -123,10 +129,14 @@ public static class FileManager
                  .ShowMBox($"Failed to load mod metadata for {modMetadata?.Name} (ID: {modMetadata?.Id}).\nSome functionality may depend on this metadata and thus be broken or not available",
                            "Mod Metadata Loaded");
 #endif
-         return;
+      }
+      else
+      {
+         CoreData.ModMetadata = modMetadata;
       }
 
-      CoreData.ModMetadata = modMetadata;
+      var activeBookmark = BookmarkManager.InitializeForCurrentProject(descriptor.SelectedBookmark);
+      descriptor.SelectedBookmark = activeBookmark.Key;
    }
 
    public static string GetDocumentsPath(params string[]? subPaths)
@@ -230,21 +240,34 @@ public static class FileManager
          }
       }
 
-      var defined = new HashSet<string>(modFiles);
+      var defined = new HashSet<string>(modFiles, StringComparer.OrdinalIgnoreCase);
       List<PathObj> fileList = [];
 
-      var vanillaFiles = Directory.GetFiles(GetVanillaPath(internalPath), searchPattern);
-      foreach (var file in vanillaFiles)
+      // Check dependent data spaces (base mods override vanilla, while mod overrides all)
+      for (var i = DependentDataSpaces.Length - 1; i >= 0; i--)
       {
-         var fileNameOnly = Path.GetFileName(file);
-         if (defined.Contains(fileNameOnly))
-            continue; // We already have this file in the mod data space
+         if (i == 0 && IsPathReplaced(internalPath))
+            continue;
 
-         fileList.Add(new(internalPath, fileNameOnly, VanillaDataSpace));
+         var space = DependentDataSpaces[i];
+         var spaceDir = Path.Combine(space.FullPath, Path.Combine(internalPath));
+         if (!Directory.Exists(spaceDir))
+            continue;
+
+         var spaceFiles = Directory.GetFiles(spaceDir, searchPattern);
+         foreach (var file in spaceFiles)
+         {
+            var fileNameOnly = Path.GetFileName(file);
+            if (!defined.Add(fileNameOnly))
+               continue;
+
+            fileList.Add(new(internalPath, fileNameOnly, space));
+         }
       }
 
       fileList.Sort(new PathObjComparer());
 
+      modPathObjs.Sort(new PathObjComparer());
       fileList.AddRange(modPathObjs);
       return fileList;
    }
@@ -330,13 +353,66 @@ public static class FileManager
 
    public static bool IsPathReplaced(params string[]? subPaths)
    {
-      if (subPaths == null || subPaths.Length == 0)
+      if (subPaths == null || subPaths.Length == 0 || CoreData.ModMetadata == null)
          return false;
 
       // if we have a file ending we need to remove it and only check the path
-      return CoreData.ModMetadata.ReplacePaths.Any(replacePath
-                                                      => replacePath.Equals(RemoveFileNameEntryFromPath(subPaths,
-                                                                                                        out _)));
+      var dirSegments = RemoveFileNameEntryFromPath(subPaths, out _);
+      var normalizedPath = string.Join('/', dirSegments);
+      return CoreData.ModMetadata.ReplacePaths.Any(replacePath =>
+                                                      replacePath.Replace('\\', '/')
+                                                                 .Trim('/')
+                                                                 .Equals(normalizedPath, StringComparison.OrdinalIgnoreCase));
+   }
+
+   /// <summary>
+   ///    Resolves a file referenced relative to <c>main_menu/</c> (e.g. <c>setup/1337/02_core</c> from a setup <c>include</c>
+   ///    directive)
+   ///    across mod, dependent base mods, and vanilla data spaces.
+   /// </summary>
+   public static Eu5FileObj? ResolveMainMenuRelativeFile(string relativePath, FileDescriptor descriptor)
+   {
+      if (string.IsNullOrWhiteSpace(relativePath))
+         return null;
+
+      var normalized = relativePath.Trim().Trim('"').Replace('\\', '/').Trim('/');
+      if (normalized.StartsWith("main_menu/", StringComparison.OrdinalIgnoreCase))
+         normalized = normalized["main_menu/".Length..];
+
+      var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+      if (segments.Length == 0)
+         return null;
+
+      var fileName = segments[^1];
+      if (!Path.HasExtension(fileName))
+         fileName += ".txt";
+
+      string[] localPath = ["main_menu", .. segments[..^1]];
+
+      // 1. Check active mod
+      if (ModDataSpace.IsValid)
+      {
+         var modCandidate = Path.Combine([ModDataSpace.FullPath, .. localPath, fileName]);
+         if (File.Exists(modCandidate))
+            return new(new(localPath, fileName, ModDataSpace), descriptor);
+      }
+
+      // 2. Check dependent base mods and vanilla (highest priority first)
+      for (var i = DependentDataSpaces.Length - 1; i >= 0; i--)
+      {
+         if (i == 0 && IsPathReplaced(localPath))
+            continue;
+
+         var space = DependentDataSpaces[i];
+         if (!space.IsValid)
+            continue;
+
+         var candidate = Path.Combine([space.FullPath, .. localPath, fileName]);
+         if (File.Exists(candidate))
+            return new(new(localPath, fileName, space), descriptor);
+      }
+
+      return null;
    }
 
    private static string[] RemoveFileNameEntryFromPath(string[] subPaths, out string? fileName)

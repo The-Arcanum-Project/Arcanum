@@ -1,4 +1,6 @@
-﻿using System.Drawing;
+﻿#region
+
+using System.Drawing;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -6,6 +8,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Common.UI.MBox;
 using static System.Double;
+
+#endregion
 
 namespace Arcanum.UI.Components.Windows.PopUp;
 
@@ -93,23 +97,24 @@ public partial class MBox
       }
    }
 
-   private void OkButton_Click(object sender, RoutedEventArgs e)
+   private void CloseWithResult(MBoxResult result)
    {
-      Result = MBoxResult.OK;
-      DialogResult = true;
+      Result = result;
+      try
+      {
+         DialogResult = true;
+      }
+      catch (InvalidOperationException)
+      {
+         Close();
+      }
    }
 
-   private void RetryButton_Click(object sender, RoutedEventArgs e)
-   {
-      Result = MBoxResult.Retry;
-      DialogResult = true;
-   }
+   private void OkButton_Click(object sender, RoutedEventArgs e) => CloseWithResult(MBoxResult.OK);
 
-   private void CancelButton_Click(object sender, RoutedEventArgs e)
-   {
-      Result = MBoxResult.Cancel;
-      DialogResult = true;
-   }
+   private void RetryButton_Click(object sender, RoutedEventArgs e) => CloseWithResult(MBoxResult.Retry);
+
+   private void CancelButton_Click(object sender, RoutedEventArgs e) => CloseWithResult(MBoxResult.Cancel);
 
    public static MBoxResult Show(
       string message,

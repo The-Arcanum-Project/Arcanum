@@ -1,5 +1,9 @@
-﻿using Arcanum.API.UtilServices.Search;
+﻿#region
+
+using Arcanum.API.UtilServices.Search;
 using Arcanum.Core.CoreSystems.Queastor;
+
+#endregion
 
 namespace UnitTests.CoreSystems.Search;
 
@@ -39,6 +43,7 @@ public class QueastorTests
       var obj = new MockSearchable(terms: "Renderer");
 
       queastor.AddToIndex(obj);
+      queastor.RebuildBkTree();
 
       var results = queastor.Search("Rendere");
       Assert.That(results, Does.Contain(obj));

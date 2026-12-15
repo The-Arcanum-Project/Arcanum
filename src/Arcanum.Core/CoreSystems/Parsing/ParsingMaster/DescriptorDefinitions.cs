@@ -318,7 +318,7 @@ public static class DescriptorDefinitions
           false);
 
    public static readonly FileDescriptor MainMenuSetupParsingDescriptor =
-      new(["main_menu", "setup", "start"],
+      new(["main_menu", "setup", "1337"],
           new("main_menu_setup", "txt", "#"),
           [
              new SetupParsingStep([
@@ -354,11 +354,13 @@ public static class DescriptorDefinitions
          LoadingStepsList.AddRange(loadingSteps);
       }
 
-      UIHandle.Instance.MainWindowsHandle.OnOpenMainMenuScreen += () =>
-      {
-         foreach (var descriptor in FileDescriptors)
-            descriptor.Reset();
-      };
+      if (UIHandle.Instance.MainWindowsHandle != null)
+         UIHandle.Instance.MainWindowsHandle.OnOpenMainMenuScreen += () =>
+         {
+            foreach (var descriptor in FileDescriptors)
+               descriptor.Reset();
+            SetupParsingManager.Reset();
+         };
 
       foreach (var descriptor in FileDescriptors)
          foreach (var t in descriptor.LoadingService.SelectMany(fs => fs.ParsedObjects).Distinct())

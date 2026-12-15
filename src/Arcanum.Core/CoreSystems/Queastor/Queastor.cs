@@ -187,6 +187,18 @@ public sealed class Queastor : IQueastor
       BkTreeTerms.TrimExcess();
    }
 
+   /// <summary>
+   ///    Rebuilds the BK-Tree from all keys currently present in the inverted index.
+   ///    Used after incremental updates such as live bookmark switching.
+   /// </summary>
+   public void RebuildBkTreeFromIndex()
+   {
+      _bkTree.Clear();
+      _bkTree.BuildFrom(new(_invertedIndex.Keys, StringComparer.OrdinalIgnoreCase));
+      IsInitializing = false;
+      BkTreeTerms.Clear();
+   }
+
    private List<ISearchable> ApplySorting(HashSet<SearchResult> results, string query)
    {
       if (results.Count == 0 || string.IsNullOrWhiteSpace(query))

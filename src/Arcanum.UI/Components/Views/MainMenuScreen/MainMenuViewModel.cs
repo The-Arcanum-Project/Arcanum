@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿#region
+
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -7,13 +9,15 @@ using Arcanum.Core.CoreSystems.ProjectFileUtil.Mod;
 using Arcanum.Core.CoreSystems.SavingSystem;
 using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.GlobalStates;
-using Arcanum.UI.Components.Windows.PopUp;
-using Common.UI.MBox;
 using Arcanum.Core.Utils.vdfParser;
+using Arcanum.UI.Components.Windows.PopUp;
 using Arcanum.UI.Helpers;
+using Common.UI.MBox;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using static Arcanum.UI.Components.Windows.MainWindows.MainMenuScreen;
+
+#endregion
 
 namespace Arcanum.UI.Components.Views.MainMenuScreen;
 
@@ -139,7 +143,7 @@ public class MainMenuViewModel : ObservableObject
       TargetedView = view;
    }
 
-   internal bool GetDescriptorFromInput(out ProjectFileDescriptor descriptor)
+   internal bool GetDescriptorFromInput(out ProjectFileDescriptor descriptor, out List<string> validationErrors)
    {
       // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
       var modWholeGrainPath = ArcanumVm.ModFolderTextBox.Text?.TrimEnd(Path.DirectorySeparatorChar) ?? string.Empty;
@@ -158,10 +162,12 @@ public class MainMenuViewModel : ObservableObject
       descriptor = new (Path.GetFileName(modWholeGrainPath),
                         modDataSpace,
                         ArcanumVm.BaseMods.Select(mod => mod.DataSpace).ToList(),
-                        vanillaDataSpace);
+                        vanillaDataSpace) { SelectedBookmark = (ArcanumVm.BookmarkComboBox.SelectedItem as BookmarkInfo)?.Key };
 
-      return descriptor.IsValid();
+      return descriptor.Validate(out validationErrors);
    }
+
+   internal bool GetDescriptorFromInput(out ProjectFileDescriptor descriptor) => GetDescriptorFromInput(out descriptor, out _);
 
    // This is the main entry point for the Arcanum application from the main menu.
    // When creating a new project, this method will be called.
@@ -170,14 +176,13 @@ public class MainMenuViewModel : ObservableObject
    internal async Task LaunchArcanum(ProjectFileDescriptor descriptor)
    {
       ErrorManager.ClearLog();
-      if (!descriptor.IsValid())
+      if (!descriptor.Validate(out var errors))
       {
-         MBox.Show("Could not create a valid 'ProjectDescriptor'.\n" +
-                         "Please make sure to have valid paths for the mod- and the vanilla folder.\n\n " +
-                         "If you are using base mods make sure that they are valid, too.",
-                         "Invalid Project Data",
-                         MBoxButton.OK,
-                         MessageBoxImage.Error);
+         MBox.Show("Cannot launch project because required paths or files are missing:\n\n" +
+                   string.Join("\n", errors.Select(err => $"• {err}")),
+                   "Invalid Project Data",
+                   MBoxButton.OK,
+                   MessageBoxImage.Error);
          return;
       }
       

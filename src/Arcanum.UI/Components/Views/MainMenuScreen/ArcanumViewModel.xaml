@@ -30,7 +30,8 @@
         <Grid.RowDefinitions>
             <RowDefinition Height = "34" />
             <RowDefinition Height = "34" />
-            <RowDefinition Height = "180" />
+            <RowDefinition Height = "34" />
+            <RowDefinition Height = "150" />
             <RowDefinition Height = "1*" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -123,8 +124,18 @@
 
         </Border>
 
-        <Border Grid.Column = "0"
-                Grid.Row = "2"
+        <!-- Third Row: Bookmark Selector -->
+        <TextBlock Grid.Column = "0" Grid.Row = "2" Grid.ColumnSpan = "3" Visibility = "Collapsed" />
+        <DockPanel Grid.Column = "0" Grid.Row = "2" Grid.ColumnSpan = "3" Margin = "3">
+            <TextBlock Text = "Bookmark:" FontSize = "14" Margin = "4,0,8,0" VerticalAlignment = "Center"
+                       DockPanel.Dock = "Left" />
+            <ComboBox x:Name = "BookmarkComboBox" FontSize = "14" VerticalContentAlignment = "Center"
+                      DisplayMemberPath = "DisplayName"
+                      ItemsSource = "{Binding AvailableBookmarks, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                      ToolTip = "Select the EU5 bookmark setup folder to load" />
+        </DockPanel>
+
+        <Border Grid.Column = "0" Grid.Row = "3"
                 Grid.ColumnSpan = "3">
 
             <Grid>
@@ -212,9 +223,9 @@
 
         </Border>
 
-        <!-- Fourth Row -->
+        <!-- Fifth Row -->
 
-        <Grid Grid.Row = "3"
+        <Grid Grid.Row = "4"
               Grid.Column = "0"
               Grid.ColumnSpan = "3">
 

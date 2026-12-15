@@ -1,4 +1,8 @@
-﻿using Common.Logger;
+﻿#region
+
+using Common.Logger;
+
+#endregion
 
 namespace Arcanum.App;
 
@@ -9,8 +13,11 @@ public static class ArgumentParser
       // Supported Options and how to use them:
       // --headless / -h               : Run in headless mode (no UI)
       // --clean / -c                  : Clean temporary files on startup
-      // --mod / -m <path>             : Specify the directory to load
-      // --vanilla / -v <path>         : Specify a vanilla directory to include
+      // --project / -p <name>         : Load a saved Arcanum project by name
+      // --mod / -m <path>             : Specify the mod directory to load
+      // --vanilla / -v <path>         : Specify a vanilla or base mod directory to include
+      // --bookmark / -b <key|folder>  : Specify the initial bookmark to load (e.g. bookmark_1337 or 1658)
+      // --switch-bookmark / -sb <key> : Live-switch to another bookmark after initial parsing to validate live switching
 
       var options = new StartupOptions();
       string? currentCommand = null;
@@ -38,15 +45,32 @@ public static class ArgumentParser
                options.ModPath = arg;
                break;
 
+            case "--project":
+            case "-p":
+               options.ProjectName = arg;
+               break;
+
             case "--vanilla":
             case "-v":
                options.BaseMods.Add(arg);
                break;
 
+            case "--bookmark":
+            case "-b":
+               options.Bookmark = arg;
+               break;
+
+            case "--switch-bookmark":
+            case "-sb":
+               options.SwitchBookmark = arg;
+               break;
+
             // If we hit a value without a flag (or after a bool flag), ignore or log warning
             default:
                ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, $"Ignored argument: {arg}");
-               ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, "Valid flags are --headless/-h, --mod/-m <path>, --vanilla/-v <path>");
+               ArcLog.WriteLine(CommonLogSource.PRT,
+                                LogLevel.INF,
+                                "Valid flags are --headless/-h, --project/-p <name>, --mod/-m <path>, --vanilla/-v <path>, --bookmark/-b <key>, --switch-bookmark/-sb <key>");
                break;
          }
       }

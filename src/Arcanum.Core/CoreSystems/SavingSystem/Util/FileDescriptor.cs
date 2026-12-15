@@ -1,15 +1,19 @@
-﻿using System.Text;
+﻿#region
+
+using System.Text;
 using Arcanum.API.UtilServices.Search;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.SavingSystem.Util.InformationStructs;
 using Arcanum.Core.GameObjects.BaseTypes;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.SavingSystem.Util;
 
 public class FileDescriptor : IEmpty<FileDescriptor>, ISearchable
 {
    public string Name => FileType.TypeName;
-   public string[] LocalPath { get; }
+   public string[] LocalPath { get; private set; }
    public readonly FileTypeInformation FileType;
    public FileLoadingService[] LoadingService { get; }
    private List<Eu5FileObj> _files = [];
@@ -73,6 +77,16 @@ public class FileDescriptor : IEmpty<FileDescriptor>, ISearchable
 
       LocalPath[^1] = newFileName;
       Files = FileManager.GetAllFileInfosForDirectory(this);
+   }
+
+   public void SetLocalPath(string[] newLocalPath)
+   {
+      ArgumentNullException.ThrowIfNull(newLocalPath);
+      if (newLocalPath.Length == 0)
+         throw new ArgumentException("Local path cannot be empty.", nameof(newLocalPath));
+
+      LocalPath = newLocalPath;
+      Reset();
    }
 
    public string FilePath => Path.Combine(LocalPath);

@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿#region
+
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
@@ -11,6 +13,8 @@ using Arcanum.UI.Components.Windows.PopUp;
 using Arcanum.UI.Helpers;
 using Common.UI.MBox;
 using ArcanumViewModel = Arcanum.UI.Components.Views.MainMenuScreen.ArcanumViewModel;
+
+#endregion
 
 namespace Arcanum.UI.Components.Windows.MainWindows;
 
@@ -114,11 +118,10 @@ public partial class MainMenuScreen
                return;
          }
 
-         if (!MainMenuViewModel.GetDescriptorFromInput(out descriptor))
+         if (!MainMenuViewModel.GetDescriptorFromInput(out descriptor, out var validationErrors))
          {
-            MBox.Show("Could not create a valid 'ProjectDescriptor'.\n" +
-                      "Please make sure to have valid paths for the mod- and the vanilla folder.\n\n " +
-                      "If you are using base mods make sure that they are valid, too.",
+            MBox.Show("Cannot launch project because required paths or files are missing:\n\n" +
+                      string.Join("\n", validationErrors.Select(err => $"• {err}")),
                       "Invalid Project Data",
                       MBoxButton.OK,
                       MessageBoxImage.Error);
