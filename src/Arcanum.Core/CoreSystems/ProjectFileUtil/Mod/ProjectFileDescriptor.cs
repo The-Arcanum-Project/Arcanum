@@ -106,7 +106,7 @@ public class ProjectFileDescriptor : IComparable<ProjectFileDescriptor>
 
    private static readonly (string[] PathParts, bool IsDirectory)[] RequiredGameEntries =
    [
-      (["in_game", "map_data", "default.map"], false), (["in_game", "map_data", "provinces.png"], false),
+      (["in_game", "map_data", "default.map"], false), (["in_game", "map_data", "locations.png"], false),
       (["in_game", "map_data", "definitions.txt"], false), (["in_game", "map_data", "named_locations"], true),
       (["main_menu", "common", "named_colors"], true), (["main_menu", "setup"], true),
    ];

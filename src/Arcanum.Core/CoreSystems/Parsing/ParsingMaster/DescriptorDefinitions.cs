@@ -86,7 +86,7 @@ public static class DescriptorDefinitions
                                                                        ]),
                                                                        false);
 
-   public static readonly FileDescriptor MapTracingDescriptor = new(["in_game", "map_data", "provinces.png"],
+   public static readonly FileDescriptor MapTracingDescriptor = new(["in_game", "map_data", "locations.png"],
                                                                     new("LocationMap", "png", ""),
                                                                     [new LocationMapTracing([DefaultMapPreParsing, LocationDescriptor.LoadingService[0]])],
                                                                     false);

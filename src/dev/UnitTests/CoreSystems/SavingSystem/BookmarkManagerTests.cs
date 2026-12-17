@@ -170,7 +170,7 @@ public class BookmarkManagerTests
       Assert.That(errors.Any(e => e.Contains("in_game/map_data/default.map")), Is.True);
 
       CreateFile(_vanillaRoot, "in_game", "map_data", "default.map", "");
-      CreateFile(_vanillaRoot, "in_game", "map_data", "provinces.png", "");
+      CreateFile(_vanillaRoot, "in_game", "map_data", "locations.png", "");
       CreateFile(_vanillaRoot, "in_game", "map_data", "definitions.txt", "");
       Directory.CreateDirectory(Path.Combine(_vanillaRoot, "in_game", "map_data", "named_locations"));
       Directory.CreateDirectory(Path.Combine(_vanillaRoot, "main_menu", "common", "named_colors"));
