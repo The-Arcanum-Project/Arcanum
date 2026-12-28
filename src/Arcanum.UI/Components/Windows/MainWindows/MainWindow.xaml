@@ -335,6 +335,17 @@
                 </uc:SearchableMenuItem>
             </Menu>
 
+            <!-- Active Bookmark Switcher -->
+            <StackPanel Orientation = "Horizontal" DockPanel.Dock = "Left" VerticalAlignment = "Center"
+                        Margin = "10,0,0,0" behaviors:WindowDrag.IsDoubleClickExclusionZone = "True">
+                <TextBlock Text = "Bookmark:" VerticalAlignment = "Center" Margin = "0,0,5,0" />
+                <ComboBox x:Name = "BookmarkSwitcherComboBox" MinWidth = "150" Height = "22"
+                          VerticalAlignment = "Center" VerticalContentAlignment = "Center"
+                          DisplayMemberPath = "DisplayName"
+                          SelectionChanged = "BookmarkSwitcherComboBox_OnSelectionChanged"
+                          ToolTip = "Switch active EU5 bookmark live without reloading the project" />
+            </StackPanel>
+
 
             <!-- Help Button -->
             <!-- <styleClasses:BaseButton Style = "{StaticResource HeaderButtonStyle}" Margin = "0" Padding = "0" -->

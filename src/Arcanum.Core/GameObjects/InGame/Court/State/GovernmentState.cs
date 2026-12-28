@@ -1,4 +1,6 @@
-﻿using System.ComponentModel;
+﻿#region
+
+using System.ComponentModel;
 using Arcanum.API.UtilServices.Search;
 using Arcanum.Core.CoreSystems.Jomini.Date;
 using Arcanum.Core.CoreSystems.NUI;
@@ -14,6 +16,8 @@ using Arcanum.Core.GameObjects.InGame.Court.State.SubClasses;
 using Arcanum.Core.GameObjects.InGame.Map.LocationCollections;
 using Nexus.Core.Attributes;
 using Estate = Arcanum.Core.GameObjects.InGame.Cultural.Estate;
+
+#endregion
 
 namespace Arcanum.Core.GameObjects.InGame.Court.State;
 
@@ -92,7 +96,11 @@ public partial class GovernmentState : IEu5Object<GovernmentState>
    [DefaultValue(null)]
    [Description("The current ruler of this government state.")]
    [ParseAs("ruler")]
-   public Character Ruler { get; set; } = null!;
+   public Character Ruler
+   {
+      get => field ?? Character.Empty;
+      set;
+   }
 
    [SaveAs]
    [DefaultValue("")]

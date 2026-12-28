@@ -1,14 +1,22 @@
-﻿using System.Collections.Frozen;
+﻿#region
+
+using System.Collections.Frozen;
 using System.Diagnostics;
 using Arcanum.Core.CoreSystems.ErrorSystem.BaseErrorTypes;
 using Arcanum.Core.CoreSystems.ErrorSystem.Diagnostics.Helpers;
+using Arcanum.Core.CoreSystems.Parsing.NodeParser.NodeHelpers;
 using Arcanum.Core.CoreSystems.Parsing.NodeParser.Parser;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.Parsing.Steps.MainMenu.Setup;
+using Arcanum.Core.CoreSystems.SavingSystem;
 using Arcanum.Core.CoreSystems.SavingSystem.AGS;
 using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.GameObjects.BaseTypes;
+using Arcanum.Core.GameObjects.InGame.AbstractMechanics;
+using Arcanum.Core.GameObjects.InGame.Court;
 using Arcanum.Core.Registry;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.Parsing.Steps.Setup;
 /*
@@ -195,46 +203,172 @@ public static class SetupParsingManager
       return (files, processedTypes);
    }
 
+   public static void Reset()
+   {
+      PartDefinitions.Clear();
+   }
+
+   /// <summary>
+   ///    Unloads all setup-owned in-memory game state so a different bookmark's setup folder
+   ///    can be loaded live without reloading map data or common definitions.
+   /// </summary>
+   public static void UnloadAllSetupState()
+   {
+      var queastor = Queastor.Queastor.GlobalInstance;
+
+      foreach (var character in Globals.Characters.Values)
+         RemoveFromQueastor(queastor, character);
+      foreach (var dynasty in Globals.Dynasties.Values)
+         RemoveFromQueastor(queastor, dynasty);
+
+      Globals.Characters.Clear();
+      Globals.Dynasties.Clear();
+      Globals.Markets.Clear();
+      Globals.Roads.Clear();
+
+      foreach (var location in Globals.Locations.Values)
+         location.ResetSetupProperties();
+
+      foreach (var country in Globals.Countries.Values)
+         country.ResetSetupProperties();
+
+      Globals.BuildingsManager = new();
+      Globals.SetupContentNodes.CurrentAge = Age.Empty;
+      Globals.State = new();
+
+      PartDefinitions.Clear();
+   }
+
+   /// <summary>
+   ///    Re-indexes setup-created searchable objects (<see cref = "Character" /> and <see cref = "Dynasty" />)
+   ///    into <see cref = "Queastor.Queastor.GlobalInstance" /> after a live bookmark reload.
+   /// </summary>
+   public static void RefreshQueastorForSetupObjects()
+   {
+      var queastor = Queastor.Queastor.GlobalInstance;
+      Queastor.Queastor.AddIEu5ObjectsToQueastor(queastor, [typeof(Character), typeof(Dynasty)]);
+      queastor.RebuildBkTreeFromIndex();
+   }
+
+   private static void RemoveFromQueastor(Queastor.Queastor queastor, IEu5Object eu5Obj)
+   {
+      queastor.RemoveFromIndex(eu5Obj);
+      var uid = eu5Obj.UniqueId;
+      if (string.IsNullOrWhiteSpace(uid))
+         return;
+
+      var start = 0;
+      int next;
+      while ((next = uid.IndexOf('_', start)) != -1)
+      {
+         queastor.RemoveFromIndex(eu5Obj, uid.Substring(start, next - start));
+         start = next + 1;
+      }
+
+      if (start < uid.Length)
+         queastor.RemoveFromIndex(eu5Obj, uid[start..]);
+   }
+
    public static bool LoadFile(Eu5FileObj fo, object? lockObject)
    {
-      ArcLog.WriteLine("SPS", LogLevel.INF, $"Loading setup file: {fo.Path.FullPath}");
-      var rn = Parser.Parse(fo, out var source, out var ctx);
-      var validation = true;
-      var pc = new ParsingContext(ctx, source.AsSpan(), nameof(SetupParsingManager), ref validation);
+      HashSet<string> activeIncludes = new(StringComparer.OrdinalIgnoreCase);
+      return LoadFileInternal(fo, lockObject, activeIncludes);
+   }
 
-      foreach (var sn in rn.Statements)
-         if (sn is ContentNode or BlockNode)
-         {
-            var key = pc.SliceString(sn);
-            if (!SetupFileLoaders.TryGetValue(key, out var service))
+   private static bool LoadFileInternal(Eu5FileObj fo, object? lockObject, HashSet<string> activeIncludes)
+   {
+      var normalizedFullPath = Path.GetFullPath(fo.Path.FullPath);
+      if (!activeIncludes.Add(normalizedFullPath))
+      {
+         ArcLog.WriteLine("SPS", LogLevel.WRN, $"Skipping cyclic setup include: {fo.Path.FullPath}");
+         return true;
+      }
+
+      try
+      {
+         ArcLog.WriteLine("SPS", LogLevel.INF, $"Loading setup file: {fo.Path.FullPath}");
+         var rn = Parser.Parse(fo, out var source, out var ctx);
+         var validation = true;
+         var pc = new ParsingContext(ctx, source.AsSpan(), nameof(SetupParsingManager), ref validation);
+
+         foreach (var sn in rn.Statements)
+            if (sn is ContentNode or BlockNode)
+            {
+               var key = pc.SliceString(sn);
+
+               // EU5 1.4 bookmark setup files can include another bookmark's file:
+               // e.g. include = "setup/1337/02_core"
+               if (sn is ContentNode includeCn && key.Equals("include", StringComparison.OrdinalIgnoreCase))
+               {
+                  if (!HandleSetupInclude(includeCn, ref pc, fo, lockObject, activeIncludes))
+                     validation = false;
+                  continue;
+               }
+
+               if (!SetupFileLoaders.TryGetValue(key, out var service))
+               {
+                  pc.SetContext(sn);
+                  De.Warning(ref pc,
+                             ParsingError.Instance.InvalidContentKeyOrType,
+                             key,
+                             SetupFileLoaders.Keys.ToArray());
+                  pc.Fail();
+                  continue;
+               }
+
+               ArcLog.WriteLine("SPS", LogLevel.INF, $"Loading setup file: {fo.Path.FullPath} with service for key: {key}");
+               service.LoadSetupFile(sn, ref pc, fo, lockObject);
+               foreach (var tt in service.ParsedObjects)
+                  if (!PartDefinitions.TryAdd(tt, [fo]))
+                     PartDefinitions[tt].Add(fo);
+            }
+            else if (sn is CommentNode)
+            {
+               continue;
+            }
+            else
             {
                pc.SetContext(sn);
                De.Warning(ref pc,
-                          ParsingError.Instance.InvalidContentKeyOrType,
-                          key,
-                          SetupFileLoaders.Keys.ToArray());
+                          ParsingError.Instance.InvalidNodeType,
+                          sn.GetType(),
+                          new[] { typeof(ContentNode), typeof(BlockNode) },
+                          pc.SliceString(sn));
                pc.Fail();
-               continue;
             }
 
-            ArcLog.WriteLine("SPS", LogLevel.INF, $"Loading setup file: {fo.Path.FullPath} with service for key: {key}");
-            service.LoadSetupFile(sn, ref pc, fo, lockObject);
-            foreach (var tt in service.ParsedObjects)
-               if (!PartDefinitions.TryAdd(tt, [fo]))
-                  PartDefinitions[tt].Add(fo);
-         }
-         else
-         {
-            pc.SetContext(sn);
-            De.Warning(ref pc,
-                       ParsingError.Instance.InvalidNodeType,
-                       sn.GetType(),
-                       new[] { typeof(ContentNode), typeof(BlockNode) },
-                       pc.SliceString(sn));
-            pc.Fail();
-         }
+         return validation;
+      }
+      finally
+      {
+         activeIncludes.Remove(normalizedFullPath);
+      }
+   }
 
-      return validation;
+   private static bool HandleSetupInclude(ContentNode includeCn,
+                                          ref ParsingContext pc,
+                                          Eu5FileObj currentFile,
+                                          object? lockObject,
+                                          HashSet<string> activeIncludes)
+   {
+      if (!includeCn.Value.IsLiteralValueNode(ref pc, out var lvn))
+      {
+         pc.Fail();
+         return false;
+      }
+
+      var rawIncludePath = pc.SliceString(lvn).Trim('"');
+      var includedFile = FileManager.ResolveMainMenuRelativeFile(rawIncludePath, currentFile.Descriptor);
+      if (includedFile == null)
+      {
+         ArcLog.WriteLine("SPS",
+                          LogLevel.WRN,
+                          $"Could not resolve setup include '{rawIncludePath}' referenced from '{currentFile.Path.FullPath}'.");
+         pc.Fail();
+         return false;
+      }
+
+      return LoadFileInternal(includedFile, lockObject, activeIncludes);
    }
 
    public static void ReloadFileByService<T>(Eu5FileObj fileObj,

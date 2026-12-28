@@ -34,7 +34,7 @@ namespace Arcanum.Core.GameObjects.InGame.Map.LocationCollections;
 [ObjectSaveAs]
 public partial class Country : IEu5Object<Country>, IMapInferable
 {
-   public Country(string uniqueId)
+   public Country(string uniqueId) : this()
    {
       UniqueId = uniqueId;
    }
@@ -403,4 +403,53 @@ public partial class Country : IEu5Object<Country>, IMapInferable
    }
 
    public MapModeManager.MapModeType GetMapMode => MapModeManager.MapModeType.Political;
+
+   /// <summary>
+   ///    Resets all setup-owned properties populated from the bookmark setup folder,
+   ///    preserving <see cref = "UniqueId" /> and <see cref = "Definition" />.
+   /// </summary>
+   public void ResetSetupProperties()
+   {
+      Variables.Clear();
+      Capital = Location.Empty;
+      Revolt = false;
+      IsValidForRelease = false;
+      CountryType = CountryType.Location;
+      ReligiousSchool = ReligiousSchool.Empty;
+      Dynasty.Clear();
+      CourtLanguage = Language.Empty;
+      LiturgicalLanguage = Language.Empty;
+      PastLiturgicalDialects.Clear();
+      PastCourtDialects.Clear();
+      CountryRank = Globals.CountryRanks.Values.FirstOrDefault(x => x.Level == 1) ?? CountryRank.Empty;
+      StartingTechLevel = 0;
+      Flag = string.Empty;
+      CountryName = string.Empty;
+      RebellionDemand = string.Empty;
+      OwnControlCores.Clear();
+      OwnControlIntegrated.Clear();
+      OwnControlConquered.Clear();
+      OwnControlColony.Clear();
+      OwnCores.Clear();
+      OwnConquered.Clear();
+      OwnIntegrated.Clear();
+      OwnColony.Clear();
+      ControlCores.Clear();
+      Control.Clear();
+      OurCoresConqueredByOthers.Clear();
+      Includes.Clear();
+      AcceptedCultures.Clear();
+      ToleratedCultures.Clear();
+      Culture = Culture.Empty;
+      CurrencyData.Clear();
+      AddedPopsFromLocations.Clear();
+      DiscoveredProvinces.Clear();
+      DiscoveredAreas.Clear();
+      DiscoveredRegions.Clear();
+      AiAdvancePreferenceTags.Clear();
+      TimedModifier.Clear();
+      GovernmentState = GovernmentState.Empty;
+      Source = Eu5FileObj.Empty;
+      FileLocation = Eu5ObjectLocation.Empty;
+   }
 }

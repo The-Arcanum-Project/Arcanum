@@ -1,21 +1,27 @@
-﻿using System.Collections.ObjectModel;
+﻿#region
+
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
 using Arcanum.Core.CoreSystems.IO;
 using Arcanum.Core.CoreSystems.ProjectFileUtil.Mod;
+using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.GlobalStates;
 using Arcanum.Core.Utils.vdfParser;
 using Arcanum.UI.Components.StyleClasses;
 using Arcanum.UI.Components.UserControls.MainMenuScreen;
 using Arcanum.UI.Components.Windows.PopUp;
 
+#endregion
+
 namespace Arcanum.UI.Components.Views.MainMenuScreen;
 
 public partial class ArcanumViewModel
 {
    public ObservableCollection<BaseModItem> BaseMods { get; set; } = [];
+   public ObservableCollection<BookmarkInfo> AvailableBookmarks { get; set; } = [];
 
    private readonly MainMenuViewModel _mainMenuViewModel;
    private readonly List<ProjectFileDescriptor> _recentProjectDescriptors = [];
@@ -27,11 +33,39 @@ public partial class ArcanumViewModel
 
       DataContext = this;
       VanillaFolderTextBox.Text = VdfParser.GetEu5Path();
+      VanillaFolderTextBox.TextChanged += (_, _) => RefreshAvailableBookmarks();
+      ModFolderTextBox.TextChanged += (_, _) => RefreshAvailableBookmarks();
+      BaseMods.CollectionChanged += (_, _) => RefreshAvailableBookmarks();
+
+      RefreshAvailableBookmarks();
 
       descriptors.Sort();
 
       _recentProjectDescriptors.AddRange(descriptors);
       SetRecentProjects();
+   }
+
+   public void RefreshAvailableBookmarks(string? preferredBookmark = null)
+   {
+      var currentKey = preferredBookmark ?? (BookmarkComboBox.SelectedItem as BookmarkInfo)?.Key;
+
+      var vanillaText = VanillaFolderTextBox.Text?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty;
+      var modText = ModFolderTextBox.Text?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) ?? string.Empty;
+
+      var vanillaSpace = string.IsNullOrWhiteSpace(vanillaText)
+                            ? DataSpace.Empty
+                            : new("Vanilla", vanillaText.Split(Path.DirectorySeparatorChar), DataSpace.AccessType.ReadOnly);
+      var modSpace = string.IsNullOrWhiteSpace(modText)
+                        ? DataSpace.Empty
+                        : new("Mod", modText.Split(Path.DirectorySeparatorChar), DataSpace.AccessType.ReadWrite);
+      var deps = BaseMods.Select(b => b.DataSpace).ToList();
+
+      var discovered = BookmarkManager.DiscoverBookmarks(vanillaSpace, deps, modSpace);
+      AvailableBookmarks.Clear();
+      foreach (var bm in discovered)
+         AvailableBookmarks.Add(bm);
+
+      BookmarkComboBox.SelectedItem = BookmarkManager.ResolveBookmark(discovered, currentKey);
    }
 
    private void SetRecentProjects(int start = 0)
@@ -114,6 +148,7 @@ public partial class ArcanumViewModel
 
       BaseMods.Clear();
       BaseModsListBox.ItemsSource = BaseMods;
+      RefreshAvailableBookmarks();
    }
 
    public void DescriptorToUi(ProjectFileDescriptor descriptor)
@@ -127,6 +162,8 @@ public partial class ArcanumViewModel
          var item = new BaseModItem(RemoveBaseMod) { DataSpace = baseMod };
          AddBaseMod(item);
       }
+
+      RefreshAvailableBookmarks(descriptor.SelectedBookmark);
    }
 }
 

@@ -56,10 +56,15 @@ internal static class ConsoleHelper
    [DllImport("kernel32.dll", SetLastError = true)]
    private static extern bool SetConsoleCursorPosition(IntPtr hConsoleOutput, COORD dwCursorPosition);
 
+   private static bool _allocatedConsole;
+
    public static void InitConsole()
    {
+      if (Console.IsOutputRedirected)
+         return;
+
       if (!AttachConsole(ATTACH_PARENT_PROCESS))
-         AllocConsole();
+         _allocatedConsole = AllocConsole();
 
       SyncConsole();
    }
@@ -110,7 +115,14 @@ internal static class ConsoleHelper
       Console.SetError(swErr);
    }
 
-   public static void ReleaseConsole() => FreeConsole();
+   public static void ReleaseConsole()
+   {
+      if (_allocatedConsole)
+      {
+         FreeConsole();
+         _allocatedConsole = false;
+      }
+   }
 
    [StructLayout(LayoutKind.Sequential)]
    private struct COORD
