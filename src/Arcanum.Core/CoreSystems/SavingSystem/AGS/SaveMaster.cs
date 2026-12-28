@@ -1,4 +1,6 @@
-﻿using System.Collections.Frozen;
+﻿#region
+
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Text;
 using Arcanum.Core.CoreSystems.Common;
@@ -19,6 +21,8 @@ using Area = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Area;
 using Continent = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Continent;
 using Province = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Province;
 using Region = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Region;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.SavingSystem.AGS;
 
@@ -75,6 +79,15 @@ public static class SaveMaster
 
    public static ICollection<IEu5Object> GetAllModifiedObjects() => NeedsToBeSaved.Keys;
    public static Dictionary<Type, List<IEu5Object>> GetNewSaveables() => NewObjects;
+
+   public static void ClearAllChanges()
+   {
+      NeedsToBeSaved.Clear();
+      NewObjects.Clear();
+      ModificationCache.Clear();
+      ChangesSinceLastSave.Clear();
+      LastSavedHistoryNode = AppData.HistoryManager.Current;
+   }
 
    private static void AddIntoDict(Dictionary<Type, List<SetupFileWriter>> dict, SetupFileWriter writer)
    {
@@ -256,7 +269,10 @@ public static class SaveMaster
 
       // We saved setup stuff and have nothing else to save
       if (SaveSetupFolder(objsToSave, updateHandle) && objsToSave.Count == 0)
+      {
+         LastSavedHistoryNode = AppData.HistoryManager.Current;
          return;
+      }
 
       // We save the objects without any replace and inject logic by simply inserting them into the file they originate from
       if (!Config.Settings.SavingConfig.UseInjectReplaceCalls)
@@ -368,6 +384,11 @@ public static class SaveMaster
    public static bool SaveSetupFolder(List<IEu5Object> modifiedObjects, Action<string> updateHandle)
    {
       CommandManager.FinalizeCurrentCommand();
+      List<IEu5Object> setupObjects = [];
+      foreach (var obj in modifiedObjects)
+         if (SetupFileWritersByType.ContainsKey(obj.GetType()))
+            setupObjects.Add(obj);
+
       var types = SetupParsingManager.GetSetupTypesToProcess(modifiedObjects);
 
       // We do have nothing to handle here.
@@ -381,6 +402,9 @@ public static class SaveMaster
          SaveSetupCompacted(types, updateHandle);
       else
          SaveSetupSplit(types, updateHandle);
+
+      foreach (var obj in setupObjects)
+         RemoveObjectFromChanges(obj);
 
       return true;
    }
@@ -406,6 +430,9 @@ public static class SaveMaster
       foreach (var writer in toWrite)
       {
          updateHandle.Invoke($"Saving setup file: {writer.FileName}");
+         var dir = Path.GetDirectoryName(writer.FullPath);
+         if (!string.IsNullOrEmpty(dir))
+            IO.IO.EnsureDirectoryExists(dir);
          IO.IO.WriteAllText(writer.FullPath, writer.WriteFile().InnerBuilder.ToString(), writer.FileEncoding);
       }
    }
@@ -421,7 +448,12 @@ public static class SaveMaster
       {
          var writers = SetupFileWritersByType[t];
          foreach (var writer in writers)
+         {
+            var dir = Path.GetDirectoryName(writer.FullPath);
+            if (!string.IsNullOrEmpty(dir))
+               IO.IO.EnsureDirectoryExists(dir);
             WriteInternal(writer.FullPath, emptySb, Encoding.UTF8);
+         }
       }
 
       // Now save all objects into a single new file.

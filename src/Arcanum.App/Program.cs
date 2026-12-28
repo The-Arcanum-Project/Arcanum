@@ -5,6 +5,7 @@ using System.Windows;
 using Arcanum.Core.CoreSystems.ErrorSystem;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.SavingSystem;
+using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.FlowControlServices;
 using Arcanum.Core.GlobalStates;
 using Arcanum.UI;
@@ -75,15 +76,57 @@ internal static class Program
             if (!config.IsValid)
             {
                ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, "Invalid startup configuration for headless mode.");
+               Environment.ExitCode = 1;
                return;
             }
 
-            Debug.Assert(config.ModPath != null);
             ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, "Init FileManager...");
-            FileManager.InitHeadlessMode(config.ModPath, config.BaseMods);
-            RunHeadlessLogic().GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(config.ProjectName))
+            {
+               var project = AppData.MainMenuScreenDescriptor.ProjectFiles
+                                    .FirstOrDefault(p => p.ModName.Equals(config.ProjectName,
+                                                                          StringComparison.OrdinalIgnoreCase));
+               if (project == null)
+               {
+                  var known = string.Join(", ", AppData.MainMenuScreenDescriptor.ProjectFiles.Select(p => p.ModName));
+                  ArcLog.WriteLine(CommonLogSource.PRT,
+                                   LogLevel.ERR,
+                                   $"Project '{config.ProjectName}' not found. Available projects: [{known}]");
+                  Environment.ExitCode = 1;
+                  return;
+               }
 
-            ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, "Logic executed successfully.");
+               if (!project.Validate(out var validationErrors))
+               {
+                  ArcLog.WriteLine(CommonLogSource.PRT,
+                                   LogLevel.ERR,
+                                   $"Project '{config.ProjectName}' is invalid:\n" +
+                                   string.Join("\n", validationErrors.Select(err => $"  - {err}")));
+                  Environment.ExitCode = 1;
+                  return;
+               }
+
+               project.LoadToApplication();
+               if (!string.IsNullOrWhiteSpace(config.Bookmark))
+                  BookmarkManager.InitializeForCurrentProject(config.Bookmark);
+            }
+            else
+            {
+               Debug.Assert(config.ModPath != null);
+               FileManager.InitHeadlessMode(config.ModPath, config.BaseMods, config.Bookmark);
+            }
+
+            ArcLog.WriteLine(CommonLogSource.PRT,
+                             LogLevel.INF,
+                             $"Active bookmark: {BookmarkManager.ActiveBookmark.DisplayName} ({BookmarkManager.ActiveBookmark.SetupFolder})");
+
+            var success = RunHeadlessLogic(config.SwitchBookmark).GetAwaiter().GetResult();
+            if (!success)
+               Environment.ExitCode = 1;
+
+            ArcLog.WriteLine(CommonLogSource.PRT,
+                             LogLevel.INF,
+                             success ? "Logic executed successfully." : "Logic finished with errors.");
 
             if (config.Clean)
                ConsoleHelper.SafeClear();
@@ -119,10 +162,23 @@ internal static class Program
       }
    }
 
-   private static async Task RunHeadlessLogic()
+   private static async Task<bool> RunHeadlessLogic(string? switchBookmark = null)
    {
       var success = await ParsingMaster.Instance.ExecuteAllParsingSteps();
       ArcLog.WriteLine(CommonLogSource.PRT, LogLevel.INF, success ? "Parsing completed successfully." : "Parsing failed.");
+
+      if (!success || string.IsNullOrWhiteSpace(switchBookmark))
+         return success;
+
+      var target = BookmarkManager.ResolveBookmark(BookmarkManager.AvailableBookmarks, switchBookmark);
+      ArcLog.WriteLine(CommonLogSource.PRT,
+                       LogLevel.INF,
+                       $"Live-switching bookmark to '{target.DisplayName}' ({target.SetupFolder})...");
+      var switchSuccess = BookmarkManager.SwitchBookmarkLive(target);
+      ArcLog.WriteLine(CommonLogSource.PRT,
+                       LogLevel.INF,
+                       switchSuccess ? "Live bookmark switch completed successfully." : "Live bookmark switch failed.");
+      return switchSuccess;
    }
 
    private static void LoadApplicationResources(Application app)

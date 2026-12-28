@@ -15,6 +15,7 @@ using Arcanum.Core.CoreSystems.Map.MapModes;
 using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.Parsing.Steps.InGame.Map;
 using Arcanum.Core.CoreSystems.SavingSystem.AGS;
+using Arcanum.Core.CoreSystems.SavingSystem.Util;
 using Arcanum.Core.CoreSystems.Selection;
 using Arcanum.Core.FlowControlServices;
 using Arcanum.Core.GameObjects.BaseTypes;
@@ -187,6 +188,7 @@ public sealed partial class MainWindow : IPerformanceMeasured, INotifyPropertyCh
 
    // ReSharper disable once NotAccessedField.Local
    private readonly CurrentActionVisualizer _cav;
+   private bool _isUpdatingBookmarkUi;
 
    #endregion
 
@@ -296,6 +298,100 @@ public sealed partial class MainWindow : IPerformanceMeasured, INotifyPropertyCh
 
       SetupMapModeLogic();
       SetupClipboardLogic();
+      SetupBookmarkSwitcher();
+   }
+
+   private void SetupBookmarkSwitcher()
+   {
+      SyncBookmarkSwitcherUi();
+      BookmarkManager.ActiveBookmarkChanged += OnActiveBookmarkChanged;
+      BookmarkManager.AvailableBookmarksChanged += OnAvailableBookmarksChanged;
+   }
+
+   private void OnActiveBookmarkChanged(BookmarkInfo bookmark)
+   {
+      Dispatcher.Invoke(SyncBookmarkSwitcherUi);
+   }
+
+   private void OnAvailableBookmarksChanged(IReadOnlyList<BookmarkInfo> bookmarks)
+   {
+      Dispatcher.Invoke(SyncBookmarkSwitcherUi);
+   }
+
+   private void SyncBookmarkSwitcherUi()
+   {
+      _isUpdatingBookmarkUi = true;
+      try
+      {
+         BookmarkSwitcherComboBox.ItemsSource = BookmarkManager.AvailableBookmarks;
+         BookmarkSwitcherComboBox.SelectedItem = BookmarkManager.ActiveBookmark;
+      }
+      finally
+      {
+         _isUpdatingBookmarkUi = false;
+      }
+   }
+
+   private async void BookmarkSwitcherComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+   {
+      if (_isUpdatingBookmarkUi)
+         return;
+
+      if (BookmarkSwitcherComboBox.SelectedItem is not BookmarkInfo target ||
+          target.Equals(BookmarkManager.ActiveBookmark))
+         return;
+
+      if (SaveMaster.GetNeedsToBeSaveCount > 0)
+      {
+         var result =
+            MBox.Show("You have unsaved changes. Switching bookmarks will discard unsaved changes and clear undo history.\n\nDo you want to continue?",
+                      "Switch Bookmark",
+                      MBoxButton.OKCancel,
+                      MessageBoxImage.Warning);
+         if (result != MBoxResult.OK)
+         {
+            SyncBookmarkSwitcherUi();
+            return;
+         }
+      }
+
+      BookmarkSwitcherComboBox.IsEnabled = false;
+      Cursor = Cursors.Wait;
+      AppData.AppState = AppState.Loading;
+      CurrentActionText = $"Switching bookmark to {target.DisplayName}...";
+
+      try
+      {
+         SelectionManager.EditableObjects.Clear();
+
+         var success = await Task.Run(() => BookmarkManager.SwitchBookmarkLive(target));
+
+         var lastDescriptor = AppData.MainMenuScreenDescriptor?.GetLastDescriptor();
+         if (lastDescriptor != null)
+            lastDescriptor.SelectedBookmark = target.Key;
+
+         MapModeManager.RerenderCurrent();
+         EventDistributor.UpdateNUI?.Invoke();
+
+         CurrentActionText = success
+                                ? $"Switched bookmark to {target.DisplayName}"
+                                : $"Bookmark switch to {target.DisplayName} completed with warnings";
+      }
+      catch (Exception ex)
+      {
+         ArcLog.WriteLine("BKM", LogLevel.ERR, $"Failed to switch bookmark live: {ex}");
+         MBox.Show($"Failed to switch bookmark to '{target.DisplayName}':\n{ex.Message}",
+                   "Bookmark Switch Error",
+                   MBoxButton.OK,
+                   MessageBoxImage.Error);
+         SyncBookmarkSwitcherUi();
+      }
+      finally
+      {
+         AppData.AppState = AppState.EditingAllowed;
+         Cursor = null;
+         BookmarkSwitcherComboBox.IsEnabled = true;
+      }
    }
 
    private void SetupClipboardLogic()
@@ -740,6 +836,8 @@ public sealed partial class MainWindow : IPerformanceMeasured, INotifyPropertyCh
          }
       }
 
+      BookmarkManager.ActiveBookmarkChanged -= OnActiveBookmarkChanged;
+      BookmarkManager.AvailableBookmarksChanged -= OnAvailableBookmarksChanged;
       UIHandle.Instance.LogWindowHandle.CloseWindow();
       Application.Current.Dispatcher.Invoke(() =>
       {

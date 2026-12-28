@@ -1,4 +1,6 @@
-﻿using Arcanum.Core.CoreSystems.ErrorSystem.BaseErrorTypes;
+﻿#region
+
+using Arcanum.Core.CoreSystems.ErrorSystem.BaseErrorTypes;
 using Arcanum.Core.CoreSystems.ErrorSystem.Diagnostics;
 using Arcanum.Core.CoreSystems.Parsing.NodeParser.NodeHelpers;
 using Arcanum.Core.CoreSystems.Parsing.NodeParser.Parser;
@@ -11,7 +13,10 @@ using Arcanum.Core.GameObjects.InGame.AbstractMechanics;
 using Arcanum.Core.GameObjects.InGame.Court.State;
 using Arcanum.Core.Utils.Sorting;
 using Country = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Country;
+using Location = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.Location;
 using VariableDeclaration = Arcanum.Core.GameObjects.InGame.Map.LocationCollections.SubObjects.VariableDeclaration;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.Parsing.Steps.MainMenu.Setup;
 
@@ -59,7 +64,20 @@ public partial class CountryParsing(IEnumerable<IDependencyNode<string>> depende
             continue;
          }
 
+         // Preserve accumulative own_control_core locations when a bookmark override
+         // re-declares a country after an `include` directive (EU5 1.4 behavior).
+         var prevOwnControlCores = eu5Obj.OwnControlCores;
+         var hadOwnControlCores = prevOwnControlCores.Count > 0;
+
          ParseProperties(countryBn, eu5Obj, ref pc, false);
+
+         if (hadOwnControlCores && !ReferenceEquals(eu5Obj.OwnControlCores, prevOwnControlCores))
+         {
+            var merged = new HashSet<Location>(prevOwnControlCores);
+            foreach (var loc in eu5Obj.OwnControlCores)
+               merged.Add(loc);
+            eu5Obj.OwnControlCores = [.. merged];
+         }
       }
    }
 

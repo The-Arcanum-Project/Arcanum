@@ -1,4 +1,6 @@
-﻿using System.ComponentModel;
+﻿#region
+
+using System.ComponentModel;
 using System.Drawing;
 using Arcanum.API.UtilServices.Search;
 using Arcanum.Core.CoreSystems.Map;
@@ -20,6 +22,8 @@ using Arcanum.Core.GameObjects.InGame.Map.LocationCollections.SubObjects;
 using Arcanum.Core.GameObjects.InGame.Pops;
 using Nexus.Core;
 using Nexus.Core.Attributes;
+
+#endregion
 
 namespace Arcanum.Core.GameObjects.InGame.Map.LocationCollections;
 
@@ -73,6 +77,19 @@ public partial class Location
    [Description("The prosperity of this location.")]
    [DefaultValue(0f)]
    public float Prosperity { get; set; }
+
+   /// <summary>
+   ///    Resets only the properties populated from the bookmark setup folder,
+   ///    preserving map, template, province, and polygon data.
+   /// </summary>
+   public void ResetSetupProperties()
+   {
+      Pops.Clear();
+      InstitutionPresences.Clear();
+      Rank = LocationRank.Empty;
+      TownSetup = TownSetup.Empty;
+      Prosperity = 0f;
+   }
 
    #endregion
 
