@@ -99,7 +99,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
          var continentKey = pc.SliceString(contBn);
          var continent = IEu5Object<Continent>.CreateInstance(continentKey, fileObj);
-         if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out _))
+         if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out var contKeyNode))
             continue;
 
          if (lastContinentComment is not null)
@@ -110,7 +110,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
          continent.FileLocation = contBn.GetFileLocation();
 
-         LUtil.TryAddToGlobals(continentKey,
+         LUtil.TryAddToGlobals(contKeyNode.KeyToken,
                                ref pc,
                                continent,
                                continentGlobals);
@@ -130,7 +130,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
             var superRegionKey = pc.SliceString(srBn);
             var superRegion = IEu5Object<SubContinent>.CreateInstance(superRegionKey, fileObj);
-            if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out _))
+            if (!srBn.KeyNode.IsSimpleKeyNode(ref pc, out var srKeyNode))
                continue;
 
             if (superReiognComment is not null)
@@ -141,7 +141,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
             superRegion.FileLocation = srBn.GetFileLocation();
 
-            LUtil.TryAddToGlobals(superRegionKey,
+            LUtil.TryAddToGlobals(srKeyNode.KeyToken,
                                   ref pc,
                                   superRegion,
                                   superRegionGlobals);
@@ -162,7 +162,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                var regionKey = pc.SliceString(rBn);
                var region = IEu5Object<Region>.CreateInstance(regionKey, fileObj);
-               if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out _))
+               if (!rBn.KeyNode.IsSimpleKeyNode(ref pc, out var rKeyNode))
                   continue;
 
                if (regionComment is not null)
@@ -173,7 +173,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                region.FileLocation = rBn.GetFileLocation();
 
-               LUtil.TryAddToGlobals(regionKey, ref pc, region, regionGlobals);
+               LUtil.TryAddToGlobals(rKeyNode.KeyToken, ref pc, region, regionGlobals);
                superRegion.Regions.Add(region);
 
                CommentNode? areaComment = null;
@@ -191,7 +191,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                   var areaKey = pc.SliceString(aBn);
                   var area = IEu5Object<Area>.CreateInstance(areaKey, fileObj);
-                  if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out _))
+                  if (!aBn.KeyNode.IsSimpleKeyNode(ref pc, out var aKeyNode))
                      continue;
 
                   if (areaComment is not null)
@@ -202,7 +202,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                   area.FileLocation = aBn.GetFileLocation();
 
-                  LUtil.TryAddToGlobals(areaKey, ref pc, area, areaGlobals);
+                  LUtil.TryAddToGlobals(aKeyNode.KeyToken, ref pc, area, areaGlobals);
                   region.Areas.Add(area);
 
                   CommentNode? provinceComment = null;
@@ -220,7 +220,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                      var provinceKey = pc.SliceString(pBn);
                      var province = IEu5Object<Province>.CreateInstance(provinceKey, fileObj);
-                     if (!contBn.KeyNode.IsSimpleKeyNode(ref pc, out _))
+                     if (!pBn.KeyNode.IsSimpleKeyNode(ref pc, out var pKeyNode))
                         continue;
 
                      if (provinceComment is not null)
@@ -231,7 +231,7 @@ public partial class DefinitionsParsing(IEnumerable<IDependencyNode<string>> dep
 
                      province.FileLocation = pBn.GetFileLocation();
 
-                     LUtil.TryAddToGlobals(provinceKey,
+                     LUtil.TryAddToGlobals(pKeyNode.KeyToken,
                                            ref pc,
                                            province,
                                            provinceGlobals);

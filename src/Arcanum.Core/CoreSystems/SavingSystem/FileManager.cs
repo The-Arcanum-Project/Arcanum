@@ -356,6 +356,10 @@ public static class FileManager
       if (subPaths == null || subPaths.Length == 0 || CoreData.ModMetadata == null)
          return false;
 
+      var replacePaths = CoreData.ModMetadata?.ReplacePaths;
+      if (replacePaths == null || replacePaths.Length == 0)
+         return false;
+
       // if we have a file ending we need to remove it and only check the path
       var dirSegments = RemoveFileNameEntryFromPath(subPaths, out _);
       var normalizedPath = string.Join('/', dirSegments);

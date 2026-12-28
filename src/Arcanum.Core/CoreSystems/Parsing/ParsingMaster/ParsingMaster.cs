@@ -12,6 +12,7 @@ using Arcanum.Core.CoreSystems.Parsing.NodeParser.NodeHelpers;
 using Arcanum.Core.CoreSystems.Parsing.NodeParser.Parser;
 using Arcanum.Core.CoreSystems.Parsing.NodeParser.ToolBox;
 using Arcanum.Core.CoreSystems.SavingSystem;
+using Arcanum.Core.CoreSystems.SavingSystem.FileWatcher;
 using Arcanum.Core.CoreSystems.Validators;
 using Arcanum.Core.Registry;
 using Arcanum.Core.Utils.Scheduling;
@@ -408,9 +409,20 @@ public partial class ParsingMaster
    {
       foreach (var descriptor in DescriptorDefinitions.FileDescriptors)
       {
+         if (!descriptor.HasLoadedFiles)
+            continue;
+
          foreach (var file in descriptor.Files)
             foreach (var ls in descriptor.LoadingService)
                ls.UnloadSingleFileContent(file, descriptor, null);
       }
+   }
+
+   public static void ResetAll()
+   {
+      UnloadAll();
+      FileStateManager.Shutdown();
+      foreach (var descriptor in DescriptorDefinitions.FileDescriptors)
+         descriptor.Reset();
    }
 }

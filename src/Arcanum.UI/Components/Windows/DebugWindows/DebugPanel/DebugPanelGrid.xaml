@@ -108,6 +108,12 @@
             <styleClasses:BaseButton Content = "Set all pops to 1 size" Margin = "2" Padding = "2"
                                      Click = "SetAllPopsToOneSize_OnClick" />
 
+            <styleClasses:BaseButton Content = "Clear all country assignments" Margin = "2" Padding = "2"
+                                     Click = "ClearAllCountryAssignments_OnClick" />
+
+            <styleClasses:BaseButton Content = "Delete All Pops" Margin = "2" Padding = "2"
+                                     Click = "DeleteAllPops_OnClick" />
+            
         </StackPanel>
 
         <ContentPresenter Grid.Column = "1" x:Name = "DebugView">

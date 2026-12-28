@@ -14,7 +14,7 @@ public static class ErrorLogCommands
                  execute: _ =>
                  {
                     var count = ErrorManager.Diagnostics.Count;
-                    ErrorManager.Diagnostics.Clear();
+                    ErrorManager.ClearLog();
 
                     return ["Cleared " + count + " error log entries."];
                  },

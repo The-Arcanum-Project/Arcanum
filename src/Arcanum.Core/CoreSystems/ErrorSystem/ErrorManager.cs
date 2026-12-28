@@ -14,11 +14,13 @@ namespace Arcanum.Core.CoreSystems.ErrorSystem;
 
 public static class ErrorManager
 {
+   private static readonly object DiagnosticsLock = new();
    public static List<Diagnostic> Diagnostics { get; } = [];
 
    public static void ClearLog()
    {
-      Diagnostics.Clear();
+      lock (DiagnosticsLock)
+         Diagnostics.Clear();
       //Debug.WriteLine("---------------------------------\nCleared diagnostics log.\n---------------------------------");
    }
 
@@ -27,7 +29,8 @@ public static class ErrorManager
       if (diagnostic == null)
          return;
 
-      Diagnostics.Add(diagnostic);
+      lock (DiagnosticsLock)
+         Diagnostics.Add(diagnostic);
       //Debug.WriteLine($"Added diagnostic: {diagnostic}");
    }
 
@@ -36,8 +39,14 @@ public static class ErrorManager
       if (diagnostics.Count == 0)
          return;
 
-      foreach (var diagnostic in diagnostics)
-         Diagnostics.Add(diagnostic);
+      lock (DiagnosticsLock)
+         Diagnostics.AddRange(diagnostics);
+   }
+
+   private static Diagnostic[] SnapshotDiagnostics()
+   {
+      lock (DiagnosticsLock)
+         return Diagnostics.ToArray();
    }
 
    public static void PrintDiagnosticsToConsole(bool clean)
@@ -55,12 +64,13 @@ public static class ErrorManager
 
    public static void ExportHumanReadableLog(StringBuilder sb)
    {
+      var diagnostics = SnapshotDiagnostics();
       sb.AppendLine("########################################");
       sb.AppendLine("############### ERRORLOG ###############");
       sb.AppendLine("########################################");
 
       Dictionary<int, (Diagnostic, int)> diagnosticOccurrences = [];
-      foreach (var diag in Diagnostics)
+      foreach (var diag in diagnostics)
          if (!diagnosticOccurrences.TryAdd(diag.Descriptor.Id, (diag, 1)))
             diagnosticOccurrences[diag.Descriptor.Id] =
                (diagnosticOccurrences[diag.Descriptor.Id].Item1,
@@ -72,7 +82,7 @@ public static class ErrorManager
 
       error = warning = info = 0;
 
-      foreach (var diag in Diagnostics)
+      foreach (var diag in diagnostics)
          switch (diag.Severity)
          {
             case DiagnosticSeverity.Error:
@@ -90,7 +100,7 @@ public static class ErrorManager
 
       sb.AppendLine("");
       sb.AppendLine("");
-      sb.AppendLine("# Total Diagnostics: " + Diagnostics.Count);
+      sb.AppendLine("# Total Diagnostics: " + diagnostics.Length);
       sb.AppendLine("# Errors: " + error);
       sb.AppendLine("# Warnings: " + warning);
       sb.AppendLine("# Info: " + info);
@@ -101,13 +111,13 @@ public static class ErrorManager
          sb.AppendLine($"#{kvp.Key,4}: {kvp.Value.Item1.Code,-40}: {kvp.Value.Item2} occurrences");
       sb.AppendLine("");
 
-      IndentedStringBuilder.Merge(sb, ExportToConsole());
+      IndentedStringBuilder.Merge(sb, ExportToConsole(diagnostics));
    }
 
-   private static StringBuilder ExportToConsole()
+   private static StringBuilder ExportToConsole(Diagnostic[] diagnostics)
    {
       Dictionary<string, int> diagnosticsPerFile = [];
-      foreach (var diag in Diagnostics)
+      foreach (var diag in diagnostics)
       {
          var sanitizedPath = FileManager.SanitizePath(diag.Context.FileObj.Path.FullPath, '\\');
          foreach (var fileDescriptor in DescriptorDefinitions.FileDescriptors)
@@ -124,7 +134,7 @@ public static class ErrorManager
       sb.AppendLine("# Arcanum Exported Diagnostics");
       sb.AppendLine();
       sb.AppendLine($"# Exported on: {DateTime.Now}");
-      sb.AppendLine($"# Total Diagnostics: {Diagnostics.Count}");
+      sb.AppendLine($"# Total Diagnostics: {diagnostics.Length}");
       sb.AppendLine();
       // Parsed files and folders
       sb.AppendLine("# Parsed Files and Folders:");
@@ -148,7 +158,7 @@ public static class ErrorManager
       sb.AppendLine();
       sb.AppendLine();
 
-      var diagnosticsByType = Diagnostics
+      var diagnosticsByType = diagnostics
                              .GroupBy(d => d.Descriptor.Name)
                              .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -167,7 +177,7 @@ public static class ErrorManager
 
    public static void ExportToFile()
    {
-      var sb = ExportToConsole();
+      var sb = ExportToConsole(SnapshotDiagnostics());
       var folder = string.IsNullOrWhiteSpace(Config.Settings.ErrorLogOptions.ExportFilePath)
                       ? IO.IO.GetArcanumDataPath
                       : Config.Settings.ErrorLogOptions.ExportFilePath;
