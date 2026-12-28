@@ -38,7 +38,7 @@ public static class ValidatorCommands
                        if (validator == null)
                           return [$"Error: Validator '{payload}' not found. Use 'validator -l' to list available validators."];
 
-                       ErrorManager.Diagnostics.Clear();
+                       ErrorManager.ClearLog();
                        validator.Validate();
 
                        return [$"Validation complete using '{validator.Name}' validator. Check error log for any warnings or errors."];

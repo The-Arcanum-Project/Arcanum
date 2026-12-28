@@ -2,6 +2,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
+using Arcanum.Core.CoreSystems.Parsing.ParsingMaster;
 using Arcanum.Core.CoreSystems.ProjectFileUtil.Arcanum;
 using Arcanum.Core.CoreSystems.ProjectFileUtil.Mod;
 using Arcanum.Core.GlobalStates;
@@ -160,43 +161,50 @@ public partial class MainMenuScreen
    public async Task LoadAndTransferAsync()
    {
       var loadingScreen = new LoadingScreen();
-#if !DEBUG
       try
       {
-#endif
-      // 1. Hide this window and show the loading screen.
-      //    Both Show() and Hide() are non-blocking.
-      Hide();
-      loadingScreen.Show();
+         // 1. Hide this window and show the loading screen.
+         //    Both Show() and Hide() are non-blocking.
+         Hide();
+         loadingScreen.Show();
 #if DEBUG
-      if (!DebugConfig.Settings.SkipLoading)
-      {
-#endif
-         // 2. Await the loading logic directly.
-         //    Because we are awaiting, the UI thread is NOW FREE. It can process
-         //    the Dispatcher messages from the loading task and update the text.
-         var value = await loadingScreen.StartLoading();
-         if (value == false)
+         if (!DebugConfig.Settings.SkipLoading)
          {
-            loadingScreen.Close();
-            return;
-         }
+#endif
+            // 2. Await the loading logic directly.
+            //    Because we are awaiting, the UI thread is NOW FREE. It can process
+            //    the Dispatcher messages from the loading task and update the text.
+            var value = await loadingScreen.StartLoading();
+            if (value == false)
+            {
+               ParsingMaster.ResetAll();
+               loadingScreen.Close();
+               Show();
+               return;
+            }
 #if DEBUG
-      }
+         }
 #endif
 
-      // 3. Once loading is done, create and show the new MainWindow.
-      var mw = new MainWindow();
-      Application.Current.MainWindow = mw; // Set the new main window
-      mw.Show();
+         // 3. Once loading is done, create and show the new MainWindow.
+         var mw = new MainWindow();
+         Application.Current.MainWindow = mw; // Set the new main window
+         mw.Show();
 
-      // 4. Close the loading screen and this initial window.
-      loadingScreen.Close();
-      Close(); // 'this' refers to the now-hidden LoginWindow
-#if !DEBUG
+         // 4. Close the loading screen and this initial window.
+         loadingScreen.Close();
+         Close(); // 'this' refers to the now-hidden LoginWindow
       }
+#if DEBUG
+      catch (Exception)
+      {
+         ParsingMaster.ResetAll();
+         throw;
+      }
+#else
       catch (Exception ex)
       {
+         ParsingMaster.ResetAll();
          MBox.Show($"An error occurred while loading: {ex.Message}\n{ex.StackTrace}",
                    "Error",
                    MBoxButton.OK,

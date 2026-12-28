@@ -333,10 +333,23 @@ public static class FileManager
       if (subPaths == null || subPaths.Length == 0)
          return false;
 
+      var replacePaths = CoreData.ModMetadata?.ReplacePaths;
+      if (replacePaths == null || replacePaths.Length == 0)
+         return false;
+
       // if we have a file ending we need to remove it and only check the path
-      return CoreData.ModMetadata.ReplacePaths.Any(replacePath
-                                                      => replacePath.Equals(RemoveFileNameEntryFromPath(subPaths,
-                                                                                                        out _)));
+      var directoryParts = RemoveFileNameEntryFromPath(subPaths, out _);
+      if (directoryParts.Length == 0)
+         return false;
+
+      var directoryPath = Path.Combine(directoryParts)
+                              .Trim(DefaultSeparationChar, AlternativeSeparationChar);
+
+      return replacePaths.Any(replacePath =>
+                                 !string.IsNullOrEmpty(replacePath) &&
+                                 string.Equals(replacePath.Trim(DefaultSeparationChar, AlternativeSeparationChar),
+                                               directoryPath,
+                                               StringComparison.OrdinalIgnoreCase));
    }
 
    private static string[] RemoveFileNameEntryFromPath(string[] subPaths, out string? fileName)

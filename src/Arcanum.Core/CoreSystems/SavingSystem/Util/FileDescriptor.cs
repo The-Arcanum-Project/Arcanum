@@ -17,15 +17,21 @@ public class FileDescriptor : IEmpty<FileDescriptor>, ISearchable
    public Encoding FileEncoding { get; }
    private readonly string[]? _definedPaths;
 
+   public bool HasLoadedFiles => _files.Count > 0;
+
    public List<Eu5FileObj> Files
    {
       get
       {
-         if (_definedPaths != null)
-            foreach (var dp in _definedPaths)
-               _files.Add(FileManager.GetGameOrModFileObj(dp, this));
-         else if (_files.Count == 0)
-            CalculateFiles();
+         if (_files.Count == 0)
+         {
+            if (_definedPaths != null)
+               foreach (var dp in _definedPaths)
+                  _files.Add(FileManager.GetGameOrModFileObj(dp, this));
+            else
+               CalculateFiles();
+         }
+
          return _files;
       }
       private set => _files = value;
