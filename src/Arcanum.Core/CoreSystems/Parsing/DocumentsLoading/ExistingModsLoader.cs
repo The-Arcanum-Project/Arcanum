@@ -1,5 +1,9 @@
-﻿using System.Text.Json;
+﻿#region
+
+using System.Text.Json;
 using Arcanum.Core.CoreSystems.SavingSystem;
+
+#endregion
 
 namespace Arcanum.Core.CoreSystems.Parsing.DocumentsLoading;
 
@@ -34,7 +38,10 @@ public static class ExistingModsLoader
       using var doc = JsonDocument.Parse(content);
       var root = doc.RootElement;
 
-      var modName = root.GetProperty("name").GetString();
+      if (!root.TryGetProperty("name", out var nameProp) || nameProp.ValueKind != JsonValueKind.String)
+         return null;
+
+      var modName = nameProp.GetString();
       if (string.IsNullOrEmpty(modName))
          return null;
 
@@ -56,24 +63,21 @@ public static class ExistingModsLoader
                                          ? DEFAULT_VERSION
                                          : root.GetProperty("supported_game_version").GetString() ?? DEFAULT_VERSION;
 
-      var hasTags = root.TryGetProperty("tags", out var tags);
+      var hasTags = root.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array;
       metadata.Tags = !hasTags
                          ? []
                          : tags
                           .EnumerateArray()
+                          .Where(tag => tag.ValueKind == JsonValueKind.String)
                           .Select(tag => tag.GetString() ?? string.Empty)
                           .ToArray();
 
-      var hasPicture = root.TryGetProperty("picture", out var picture);
+      var hasPicture = root.TryGetProperty("picture", out var picture) && picture.ValueKind == JsonValueKind.String;
       metadata.ThumbnailPath = !hasPicture ? string.Empty : picture.GetString() ?? string.Empty;
 
-      var hasDependencies = root.TryGetProperty("relationships", out var dependencies);
-      metadata.Dependencies = !hasDependencies
-                                 ? []
-                                 : dependencies
-                                  .EnumerateArray()
-                                  .Select(dep => dep.GetString() ?? string.Empty)
-                                  .ToArray();
+      var hasDependencies = root.TryGetProperty("relationships", out var dependencies) &&
+                            dependencies.ValueKind == JsonValueKind.Array;
+      metadata.Dependencies = !hasDependencies ? [] : ParseDependencies(dependencies);
 
       var hasCustomData = root.TryGetProperty("game_custom_data", out _);
       if (!hasCustomData)
@@ -86,19 +90,65 @@ public static class ExistingModsLoader
       var gameCustomData = root.GetProperty("game_custom_data");
 
       var hasIsMultiplayerSynchronized =
-         gameCustomData.TryGetProperty("multiplayer_synchronized", out var multiplayerSynchronized);
+         gameCustomData.TryGetProperty("multiplayer_synchronized", out var multiplayerSynchronized) &&
+         multiplayerSynchronized.ValueKind is JsonValueKind.True or JsonValueKind.False;
 
       metadata.IsMultiplayerSynchronized =
          hasIsMultiplayerSynchronized && multiplayerSynchronized.GetBoolean();
 
-      var hasReplacePaths = gameCustomData.TryGetProperty("replace_paths", out var replacePaths);
+      var hasReplacePaths = gameCustomData.TryGetProperty("replace_paths", out var replacePaths) &&
+                            replacePaths.ValueKind == JsonValueKind.Array;
       metadata.ReplacePaths = !hasReplacePaths
                                  ? []
                                  : replacePaths
                                   .EnumerateArray()
+                                  .Where(path => path.ValueKind == JsonValueKind.String)
                                   .Select(path => path.GetString() ?? string.Empty)
                                   .ToArray();
 
       return metadata;
+   }
+
+   private static string[] ParseDependencies(JsonElement dependencies)
+   {
+      List<string> result = [];
+      foreach (var dep in dependencies.EnumerateArray())
+      {
+         if (dep.ValueKind == JsonValueKind.String)
+         {
+            var value = dep.GetString();
+            if (!string.IsNullOrEmpty(value))
+               result.Add(value);
+            continue;
+         }
+
+         if (dep.ValueKind != JsonValueKind.Object)
+            continue;
+
+         if (dep.TryGetProperty("rel_type", out var relType) &&
+             relType.ValueKind == JsonValueKind.String &&
+             !string.Equals(relType.GetString(), "dependency", StringComparison.OrdinalIgnoreCase))
+            continue;
+
+         if (dep.TryGetProperty("id", out var idProp) && idProp.ValueKind == JsonValueKind.String)
+         {
+            var id = idProp.GetString();
+            if (!string.IsNullOrEmpty(id))
+            {
+               result.Add(id);
+               continue;
+            }
+         }
+
+         if (dep.TryGetProperty("display_name", out var displayNameProp) &&
+             displayNameProp.ValueKind == JsonValueKind.String)
+         {
+            var displayName = displayNameProp.GetString();
+            if (!string.IsNullOrEmpty(displayName))
+               result.Add(displayName);
+         }
+      }
+
+      return [.. result];
    }
 }
